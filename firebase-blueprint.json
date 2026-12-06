@@ -1,0 +1,403 @@
+{
+  "entities": {
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Trusted administrator registry entry for RBAC lookup.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt"]
+    },
+    "UserPublicProfile": {
+      "title": "UserPublicProfile",
+      "description": "Non-PII public profile record for an authenticated user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "parent", "agent", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivateInfo": {
+      "title": "UserPrivateInfo",
+      "description": "Isolated PII subcollection document for user contact details and shortlisted universities.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "mobile": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "preferredCountry": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "shortlistedIds": {
+          "type": "array",
+          "description": "Up to 25 shortlisted university IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "email", "mobile", "preferredCountry", "shortlistedIds", "createdAt", "updatedAt"]
+    },
+    "LeadRecord": {
+      "title": "LeadRecord",
+      "description": "Persistent CRM student or WhatsApp enquiry record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "mobile": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "preferredCountry": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Website Hero", "WhatsApp Enquiry", "Webinar", "Agent Referral", "AI Assistant", "Cloud Sync"]
+        },
+        "whatsappOptIn": {
+          "type": "boolean"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["New", "Contacted", "Qualified", "Enrolled", "Closed"]
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "name", "mobile", "email", "preferredCountry", "source", "whatsappOptIn", "status", "notes", "createdAt", "updatedAt"]
+    },
+    "StudentApplication": {
+      "title": "StudentApplication",
+      "description": "Persistent university admission application and visa progress record.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "universityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "universityName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 220
+        },
+        "country": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "stage": {
+          "type": "string",
+          "enum": [
+            "New Enquiry",
+            "Counselling",
+            "University Shortlist",
+            "Application Submitted",
+            "University Review",
+            "Offer Received",
+            "Student Decision",
+            "Admission Confirmation"
+          ]
+        },
+        "visaMilestone": {
+          "type": "string",
+          "enum": [
+            "Not Started",
+            "Invitation Letter Issued",
+            "Apostille & Translation",
+            "Embassy Visa Filed",
+            "Visa Stamped & Travel Ready"
+          ]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "studentName", "universityId", "universityName", "country", "stage", "visaMilestone", "createdAt", "updatedAt"]
+    },
+    "AppointmentRecord": {
+      "title": "AppointmentRecord",
+      "description": "Counselling appointment scheduled with a CSC counsellor.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "studentEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "studentMobile": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 32
+        },
+        "counsellorId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "counsellorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "date": {
+          "type": "string",
+          "minLength": 8,
+          "maxLength": 20
+        },
+        "slotIST": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 40
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["Video Meeting", "Office Meeting", "Telephone"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Confirmed", "Rescheduled", "Cancelled", "Completed"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerId", "studentName", "studentEmail", "studentMobile", "counsellorId", "counsellorName", "date", "slotIST", "mode", "status", "createdAt", "updatedAt"]
+    },
+    "CatalogSnapshot": {
+      "title": "CatalogSnapshot",
+      "description": "Admin-only cloud backup snapshot summarizing university catalog counts and sync metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "syncedByEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "totalUniversities": {
+          "type": "integer"
+        },
+        "totalCountries": {
+          "type": "integer"
+        },
+        "totalLeads": {
+          "type": "integer"
+        },
+        "totalApplications": {
+          "type": "integer"
+        },
+        "totalAppointments": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "syncedByUid",
+        "syncedByEmail",
+        "totalUniversities",
+        "totalCountries",
+        "totalLeads",
+        "totalApplications",
+        "totalAppointments",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "Trusted administrator lookup table for Firestore RBAC."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublicProfile" },
+      "description": "Non-PII public profile record for each authenticated user."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivateInfo" },
+      "description": "Isolated PII subcollection storing contact details and shortlisted university IDs."
+    },
+    "/leads/{leadId}": {
+      "schema": { "$ref": "#/entities/LeadRecord" },
+      "description": "CRM leads and WhatsApp enquiries synced to Cloud Firestore."
+    },
+    "/applications/{applicationId}": {
+      "schema": { "$ref": "#/entities/StudentApplication" },
+      "description": "University admission applications and visa milestones."
+    },
+    "/appointments/{appointmentId}": {
+      "schema": { "$ref": "#/entities/AppointmentRecord" },
+      "description": "Counselling appointments with CSC advisors."
+    },
+    "/catalogSnapshots/{snapshotId}": {
+      "schema": { "$ref": "#/entities/CatalogSnapshot" },
+      "description": "Admin-only cloud backup snapshots of catalog and CRM totals."
+    }
+  }
+}

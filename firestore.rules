@@ -1,0 +1,373 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // =========================================================================
+    // GLOBAL SAFETY NET (Default Deny Catch-All)
+    // =========================================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // REUSABLE HARDENED PRIMITIVES
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(uid) {
+      return isVerified() && request.auth.uid == uid;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'oli4u.ai@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isShortlistArray(arr) {
+      return arr is list && arr.size() <= 25 && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 128));
+    }
+
+    // =========================================================================
+    // STANDALONE VALIDATION BLUEPRINTS (Anti-Update-Gap)
+    // =========================================================================
+    function isValidAdminRecord(data, adminUid) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == adminUid &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.uid == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.role in ['student', 'parent', 'agent', 'admin'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['ownerId', 'email', 'mobile', 'preferredCountry', 'shortlistedIds', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['ownerId', 'email', 'mobile', 'preferredCountry', 'shortlistedIds', 'createdAt', 'updatedAt']) &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.mobile is string && data.mobile.size() <= 32 &&
+        data.preferredCountry is string && data.preferredCountry.size() <= 64 &&
+        isShortlistArray(data.shortlistedIds) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLead(data, leadId) {
+      return data.keys().hasAll(['id', 'ownerId', 'name', 'mobile', 'email', 'preferredCountry', 'source', 'whatsappOptIn', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'name', 'mobile', 'email', 'preferredCountry', 'source', 'whatsappOptIn', 'status', 'notes', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == leadId &&
+        isValidId(data.ownerId) &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 120 &&
+        data.mobile is string && data.mobile.size() >= 5 && data.mobile.size() <= 32 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 200 &&
+        data.preferredCountry is string && data.preferredCountry.size() >= 1 && data.preferredCountry.size() <= 64 &&
+        data.source in ['Website Hero', 'WhatsApp Enquiry', 'Webinar', 'Agent Referral', 'AI Assistant', 'Cloud Sync'] &&
+        data.whatsappOptIn is bool &&
+        data.status in ['New', 'Contacted', 'Qualified', 'Enrolled', 'Closed'] &&
+        data.notes is string && data.notes.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidApplication(data, applicationId) {
+      return data.keys().hasAll(['id', 'ownerId', 'studentName', 'universityId', 'universityName', 'country', 'stage', 'visaMilestone', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'studentName', 'universityId', 'universityName', 'country', 'stage', 'visaMilestone', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == applicationId &&
+        isValidId(data.ownerId) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+        isValidId(data.universityId) &&
+        data.universityName is string && data.universityName.size() >= 1 && data.universityName.size() <= 220 &&
+        data.country is string && data.country.size() >= 1 && data.country.size() <= 64 &&
+        data.stage in [
+          'New Enquiry',
+          'Counselling',
+          'University Shortlist',
+          'Application Submitted',
+          'University Review',
+          'Offer Received',
+          'Student Decision',
+          'Admission Confirmation'
+        ] &&
+        data.visaMilestone in [
+          'Not Started',
+          'Invitation Letter Issued',
+          'Apostille & Translation',
+          'Embassy Visa Filed',
+          'Visa Stamped & Travel Ready'
+        ] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidAppointment(data, appointmentId) {
+      return data.keys().hasAll(['id', 'ownerId', 'studentName', 'studentEmail', 'studentMobile', 'counsellorId', 'counsellorName', 'date', 'slotIST', 'mode', 'status', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['id', 'ownerId', 'studentName', 'studentEmail', 'studentMobile', 'counsellorId', 'counsellorName', 'date', 'slotIST', 'mode', 'status', 'createdAt', 'updatedAt']) &&
+        isValidId(data.id) &&
+        data.id == appointmentId &&
+        isValidId(data.ownerId) &&
+        data.studentName is string && data.studentName.size() >= 1 && data.studentName.size() <= 120 &&
+        data.studentEmail is string && data.studentEmail.size() >= 3 && data.studentEmail.size() <= 200 &&
+        data.studentMobile is string && data.studentMobile.size() >= 5 && data.studentMobile.size() <= 32 &&
+        isValidId(data.counsellorId) &&
+        data.counsellorName is string && data.counsellorName.size() >= 1 && data.counsellorName.size() <= 120 &&
+        data.date is string && data.date.size() >= 8 && data.date.size() <= 20 &&
+        data.slotIST is string && data.slotIST.size() >= 3 && data.slotIST.size() <= 40 &&
+        data.mode in ['Video Meeting', 'Office Meeting', 'Telephone'] &&
+        data.status in ['Confirmed', 'Rescheduled', 'Cancelled', 'Completed'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidCatalogSnapshot(data, snapshotId) {
+      return data.keys().hasAll([
+          'id', 'syncedByUid', 'syncedByEmail', 'totalUniversities', 'totalCountries',
+          'totalLeads', 'totalApplications', 'totalAppointments', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'syncedByUid', 'syncedByEmail', 'totalUniversities', 'totalCountries',
+          'totalLeads', 'totalApplications', 'totalAppointments', 'notes', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.id) &&
+        data.id == snapshotId &&
+        isValidId(data.syncedByUid) &&
+        data.syncedByEmail is string && data.syncedByEmail.size() >= 3 && data.syncedByEmail.size() <= 200 &&
+        data.totalUniversities is int && data.totalUniversities >= 0 && data.totalUniversities <= 50000 &&
+        data.totalCountries is int && data.totalCountries >= 0 && data.totalCountries <= 250 &&
+        data.totalLeads is int && data.totalLeads >= 0 && data.totalLeads <= 1000000 &&
+        data.totalApplications is int && data.totalApplications >= 0 && data.totalApplications <= 1000000 &&
+        data.totalAppointments is int && data.totalAppointments >= 0 && data.totalAppointments <= 1000000 &&
+        data.notes is string && data.notes.size() <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // COLLECTION 1: /admins/{adminUid}
+    // =========================================================================
+    match /admins/{adminUid} {
+      allow get: if isVerified() && isValidId(adminUid) && (request.auth.uid == adminUid || isBootstrappedAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isBootstrappedAdmin() &&
+        isValidId(adminUid) &&
+        isValidAdminRecord(incoming(), adminUid) &&
+        incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    // =========================================================================
+    // COLLECTION 2: /users/{userId} (Non-PII Public Profile) + /private/{docId} (PII)
+    // =========================================================================
+    match /users/{userId} {
+      allow get: if isVerified() && isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (isOwner(userId) && incoming().role == 'student') ||
+          isAdmin()
+        );
+      allow update: if isVerified() &&
+        isValidId(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'role', 'updatedAt'])) ||
+          (isOwner(userId) && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']))
+        );
+      allow delete: if isAdmin() && isValidId(userId);
+
+      // Master Gate Subcollection for PII Isolation
+      match /private/{docId} {
+        allow get: if isVerified() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isVerified() && isValidId(userId) && (isOwner(userId) || isBootstrappedAdmin());
+        allow create: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)) &&
+          (isOwner(userId) || isAdmin());
+        allow update: if isVerified() &&
+          isValidId(userId) &&
+          isValidId(docId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          exists(/databases/$(database)/documents/users/$(userId)) && (
+            (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'mobile', 'preferredCountry', 'shortlistedIds', 'updatedAt'])) ||
+            (
+              isOwner(userId) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['mobile', 'preferredCountry', 'shortlistedIds', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // =========================================================================
+    // COLLECTION 3: /leads/{leadId} (CRM & WhatsApp Enquiries — PII Protected)
+    // =========================================================================
+    match /leads/{leadId} {
+      allow get: if isVerified() && isValidId(leadId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerified() &&
+        isValidId(leadId) &&
+        isValidLead(incoming(), leadId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().ownerId == request.auth.uid && incoming().status == 'New') ||
+          isAdmin()
+        );
+      allow update: if isVerified() &&
+        isValidId(leadId) &&
+        isValidLead(incoming(), leadId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'mobile', 'email', 'preferredCountry', 'source', 'whatsappOptIn', 'status', 'notes', 'updatedAt'])) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'Enrolled' &&
+            existing().status != 'Closed' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['preferredCountry', 'whatsappOptIn', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(leadId);
+    }
+
+    // =========================================================================
+    // COLLECTION 4: /applications/{applicationId}
+    // =========================================================================
+    match /applications/{applicationId} {
+      allow get: if isVerified() && isValidId(applicationId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerified() &&
+        isValidId(applicationId) &&
+        isValidApplication(incoming(), applicationId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().ownerId == request.auth.uid && incoming().stage == 'New Enquiry' && incoming().visaMilestone == 'Not Started') ||
+          isAdmin()
+        );
+      allow update: if isVerified() &&
+        isValidId(applicationId) &&
+        isValidApplication(incoming(), applicationId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'universityId', 'universityName', 'country', 'stage', 'visaMilestone', 'updatedAt'])) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().stage != 'Admission Confirmation' &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['universityId', 'universityName', 'country', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(applicationId);
+    }
+
+    // =========================================================================
+    // COLLECTION 5: /appointments/{appointmentId} (PII Protected)
+    // =========================================================================
+    match /appointments/{appointmentId} {
+      allow get: if isVerified() && isValidId(appointmentId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isVerified() && (existing().ownerId == request.auth.uid || isBootstrappedAdmin());
+      allow create: if isVerified() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming(), appointmentId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time && (
+          (incoming().ownerId == request.auth.uid && incoming().status == 'Confirmed') ||
+          isAdmin()
+        );
+      allow update: if isVerified() &&
+        isValidId(appointmentId) &&
+        isValidAppointment(incoming(), appointmentId) &&
+        incoming().id == existing().id &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['studentName', 'studentEmail', 'studentMobile', 'counsellorId', 'counsellorName', 'date', 'slotIST', 'mode', 'status', 'updatedAt'])) ||
+          (
+            existing().ownerId == request.auth.uid &&
+            existing().status != 'Cancelled' &&
+            existing().status != 'Completed' &&
+            incoming().status in ['Rescheduled', 'Cancelled'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['date', 'slotIST', 'mode', 'status', 'updatedAt'])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(appointmentId);
+    }
+
+    // =========================================================================
+    // COLLECTION 6: /catalogSnapshots/{snapshotId} (Admin-Only Cloud Backups)
+    // =========================================================================
+    match /catalogSnapshots/{snapshotId} {
+      allow get: if isAdmin() && isValidId(snapshotId);
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin() &&
+        isValidId(snapshotId) &&
+        isValidCatalogSnapshot(incoming(), snapshotId) &&
+        incoming().syncedByUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidId(snapshotId) &&
+        isValidCatalogSnapshot(incoming(), snapshotId) &&
+        incoming().id == existing().id &&
+        incoming().syncedByUid == existing().syncedByUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'totalUniversities', 'totalCountries', 'totalLeads',
+          'totalApplications', 'totalAppointments', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(snapshotId);
+    }
+  }
+}
